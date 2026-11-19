@@ -1,3 +1,7 @@
+> **Superseded (2026-11-19):** This describes the original gateway bot built on discord.js, which
+> scanned normal messages. The bot is now command-only on Cloudflare Workers. See
+> `docs/superpowers/specs/2026-11-19-workers-command-only-design.md`. Kept for history.
+
 # Clash of Clans Base Bot Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

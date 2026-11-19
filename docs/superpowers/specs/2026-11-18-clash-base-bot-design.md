@@ -1,3 +1,7 @@
+> **Superseded (2026-11-19):** This describes the original gateway bot built on discord.js, which
+> scanned normal messages. The bot is now command-only on Cloudflare Workers. See
+> `docs/superpowers/specs/2026-11-19-workers-command-only-design.md`. Kept for history.
+
 # Clash of Clans Base Bot: Design
 
 ## Intent
