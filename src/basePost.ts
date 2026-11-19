@@ -1,5 +1,5 @@
 import { MessageFlags } from "discord-api-types/v10";
-import { uploadName, type IncomingAttachment } from "./classify.js";
+import { IMAGE_TOO_LARGE, MAX_IMAGE_BYTES, uploadName, type IncomingAttachment } from "./classify.js";
 import { DiscordApiError, type DiscordApi } from "./discordApi.js";
 import { buildPost, type PostPayload } from "./post.js";
 
@@ -37,10 +37,25 @@ export function postBody(request: BasePostRequest, imageName?: string): PostBody
   return { ...post, allowed_mentions: { parse: [] } };
 }
 
-export async function downloadImage(url: string): Promise<Uint8Array<ArrayBuffer>> {
+export class ImageTooLargeError extends Error {
+  override name = "ImageTooLargeError";
+}
+
+export async function downloadImage(
+  url: string,
+  maxBytes: number = MAX_IMAGE_BYTES,
+): Promise<Uint8Array<ArrayBuffer>> {
   const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Image download failed with status ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  const declared = Number(response.headers.get("Content-Length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new ImageTooLargeError(`Image is ${declared} bytes, over the ${maxBytes} byte limit`);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > maxBytes) {
+    throw new ImageTooLargeError(`Image is ${bytes.byteLength} bytes, over the ${maxBytes} byte limit`);
+  }
+  return bytes;
 }
 
 function isTooLarge(error: unknown): boolean {
@@ -63,7 +78,7 @@ export async function completeBasePost(
       data = await download(request.image.url);
     } catch (error) {
       console.error("Image download failed", error);
-      reason = "I couldn't download that image. Please try again.";
+      reason = error instanceof ImageTooLargeError ? IMAGE_TOO_LARGE : "I couldn't download that image. Please try again.";
     }
 
     if (data) {
@@ -77,7 +92,7 @@ export async function completeBasePost(
         return;
       } catch (error) {
         if (isTooLarge(error)) {
-          reason = "That image is too large for me to upload. Please use a smaller one.";
+          reason = IMAGE_TOO_LARGE;
         } else {
           console.error("Posting the base failed", error);
           reason = "I couldn't post that base. Please try again.";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyCommand, uploadName, type IncomingAttachment } from "../src/classify.js";
+import { MAX_IMAGE_BYTES, classifyCommand, uploadName, type IncomingAttachment } from "../src/classify.js";
 
 const link = "https://link.clashofclans.com/en?action=OpenLayout&id=TH16%3AWB%3AAAAA";
 const png: IncomingAttachment = { name: "war.png", contentType: "image/png", url: "https://cdn.test/war.png" };
@@ -34,6 +34,20 @@ describe("classifyCommand", () => {
   it("rejects an unsupported image", () => {
     const svg = { name: "base.svg", contentType: "image/svg+xml", url: "https://cdn.test/base.svg" };
     expect(classifyCommand({ link, image: svg }).kind).toBe("reject");
+  });
+
+  it("rejects an image over the size limit", () => {
+    const result = classifyCommand({ link, image: { ...png, size: MAX_IMAGE_BYTES + 1 } });
+    expect(result.kind).toBe("reject");
+    expect(result).toMatchObject({ reason: expect.stringContaining("too large") });
+  });
+
+  it("accepts an image exactly at the size limit", () => {
+    expect(classifyCommand({ link, image: { ...png, size: MAX_IMAGE_BYTES } }).kind).toBe("post");
+  });
+
+  it("accepts an image whose size is unknown", () => {
+    expect(classifyCommand({ link, image: png }).kind).toBe("post");
   });
 });
 

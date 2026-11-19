@@ -75,7 +75,7 @@ function handleBaseCommand(
   const imageId = option("image");
   const attachment = typeof imageId === "string" ? interaction.data.resolved?.attachments?.[imageId] : undefined;
   const image: IncomingAttachment | undefined = attachment
-    ? { name: attachment.filename, contentType: attachment.content_type ?? null, url: attachment.url }
+    ? { name: attachment.filename, contentType: attachment.content_type ?? null, url: attachment.url, size: attachment.size }
     : undefined;
 
   const classification = classifyCommand({

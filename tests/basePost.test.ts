@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { completeBasePost, postBody, type BasePostRequest } from "../src/basePost.js";
+import { ImageTooLargeError, completeBasePost, downloadImage, postBody, type BasePostRequest } from "../src/basePost.js";
 import type { IncomingAttachment } from "../src/classify.js";
 import { DiscordApiError } from "../src/discordApi.js";
 import { parsePost } from "../src/post.js";
@@ -21,6 +21,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("postBody", () => {
@@ -32,6 +33,25 @@ describe("postBody", () => {
 
   it("references the uploaded image by name", () => {
     expect(postBody(request, "base.png").embeds[0]?.image?.url).toBe("attachment://base.png");
+  });
+});
+
+describe("downloadImage", () => {
+  const url = "https://cdn.test/x.png";
+
+  it("refuses a declared size over the limit", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("abcd", { headers: { "Content-Length": "4" } })));
+    await expect(downloadImage(url, 3)).rejects.toBeInstanceOf(ImageTooLargeError);
+  });
+
+  it("refuses an undeclared size over the limit", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(4))));
+    await expect(downloadImage(url, 3)).rejects.toBeInstanceOf(ImageTooLargeError);
+  });
+
+  it("returns the bytes within the limit", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(3))));
+    expect((await downloadImage(url, 3)).byteLength).toBe(3);
   });
 });
 
@@ -55,6 +75,17 @@ describe("completeBasePost", () => {
     expect(api.editOriginal).not.toHaveBeenCalled();
     expect(api.deleteOriginal).toHaveBeenCalledWith("tok");
     expect(api.followUp).toHaveBeenCalledWith("tok", { content: expect.stringContaining("download"), flags: 64 });
+  });
+
+  it("explains an oversized download", async () => {
+    const { api } = fakeApi();
+    await completeBasePost(api, "tok", request, async () => {
+      throw new ImageTooLargeError("big");
+    });
+
+    expect(api.editOriginal).not.toHaveBeenCalled();
+    expect(api.deleteOriginal).toHaveBeenCalledWith("tok");
+    expect(api.followUp).toHaveBeenCalledWith("tok", { content: expect.stringContaining("too large"), flags: 64 });
   });
 
   it.each([

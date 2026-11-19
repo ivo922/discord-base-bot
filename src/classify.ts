@@ -4,6 +4,8 @@ export interface IncomingAttachment {
   name: string;
   contentType: string | null;
   url: string;
+  /** Size in bytes, when the source reports it. */
+  size?: number;
 }
 
 export type Classification =
@@ -26,6 +28,9 @@ const EXTENSION_NAMES: Record<string, string> = {
 };
 
 const UNSUPPORTED_IMAGE = "The image must be a PNG, JPEG, WebP, or GIF file.";
+
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+export const IMAGE_TOO_LARGE = "That image is too large for me to upload. Please use a smaller one.";
 
 export function uploadName(attachment: IncomingAttachment): string | null {
   if (attachment.contentType) {
@@ -57,6 +62,9 @@ export function classifyCommand(input: {
   }
   if (input.image && !uploadName(input.image)) {
     return { kind: "reject", reason: UNSUPPORTED_IMAGE };
+  }
+  if (typeof input.image?.size === "number" && input.image.size > MAX_IMAGE_BYTES) {
+    return { kind: "reject", reason: IMAGE_TOO_LARGE };
   }
 
   return toPost(link, input.description?.trim() ?? "", input.image);

@@ -7,6 +7,7 @@ import {
   InteractionType,
   type APIInteraction,
 } from "discord-api-types/v10";
+import { MAX_IMAGE_BYTES } from "../src/classify.js";
 import { handleInteraction, snowflakeTime, type InteractionDeps } from "../src/interactions.js";
 import { parsePost, type PostPayload } from "../src/post.js";
 import { APP_ID, LINK, POST, fakeApi, postMessage } from "./fakes.js";
@@ -37,7 +38,7 @@ const member = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function baseCommand(
-  options: { link?: string; description?: string; image?: boolean } = { link: LINK },
+  options: { link?: string; description?: string; image?: boolean; imageSize?: number } = { link: LINK },
   extra: Record<string, unknown> = {},
 ) {
   const commandOptions = [
@@ -60,7 +61,13 @@ function baseCommand(
       options: commandOptions,
       resolved: {
         attachments: {
-          a1: { id: "a1", filename: "war.png", content_type: "image/png", url: "https://cdn.test/war.png" },
+          a1: {
+            id: "a1",
+            filename: "war.png",
+            content_type: "image/png",
+            url: "https://cdn.test/war.png",
+            ...(options.imageSize !== undefined ? { size: options.imageSize } : {}),
+          },
         },
       },
     },
@@ -143,6 +150,17 @@ describe("/base", () => {
   ])("names the poster by %s", (_name, memberOverrides, expected) => {
     const { response } = handleInteraction(baseCommand({ link: LINK }, { member: member(memberOverrides) }), deps());
     expect(parsePost(responseData(response))?.posterName).toBe(expected);
+  });
+
+  it("refuses an oversized image privately without deferring", () => {
+    const d = deps();
+    const { response, background } = handleInteraction(
+      baseCommand({ link: LINK, image: true, imageSize: MAX_IMAGE_BYTES + 1 }),
+      d,
+    );
+    expect(response).toMatchObject({ data: { flags: EPHEMERAL, content: expect.stringContaining("too large") } });
+    expect(background).toBeUndefined();
+    expect(d.download).not.toHaveBeenCalled();
   });
 
   it("defers and uploads the image in the background", async () => {
