@@ -1,0 +1,63 @@
+import { extractShareLinks } from "./shareLink.js";
+
+export interface IncomingAttachment {
+  name: string;
+  contentType: string | null;
+  url: string;
+}
+
+export type Classification =
+  | { kind: "reject"; reason: string }
+  | { kind: "post"; link: string; description?: string; image?: IncomingAttachment };
+
+const UPLOAD_NAMES: Record<string, string> = {
+  "image/png": "base.png",
+  "image/jpeg": "base.jpg",
+  "image/webp": "base.webp",
+  "image/gif": "base.gif",
+};
+
+const EXTENSION_NAMES: Record<string, string> = {
+  png: "base.png",
+  jpg: "base.jpg",
+  jpeg: "base.jpg",
+  webp: "base.webp",
+  gif: "base.gif",
+};
+
+const UNSUPPORTED_IMAGE = "The image must be a PNG, JPEG, WebP, or GIF file.";
+
+export function uploadName(attachment: IncomingAttachment): string | null {
+  if (attachment.contentType) {
+    const type = attachment.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+    return UPLOAD_NAMES[type] ?? null;
+  }
+  const extension = attachment.name.split(".").pop()?.toLowerCase() ?? "";
+  return EXTENSION_NAMES[extension] ?? null;
+}
+
+function toPost(link: string, description: string, image?: IncomingAttachment): Classification {
+  return {
+    kind: "post",
+    link,
+    ...(description ? { description } : {}),
+    ...(image ? { image } : {}),
+  };
+}
+
+export function classifyCommand(input: {
+  link: string;
+  description?: string;
+  image?: IncomingAttachment;
+}): Classification {
+  const { links, remainder } = extractShareLinks(input.link);
+  const [link] = links;
+  if (!link || links.length > 1 || remainder) {
+    return { kind: "reject", reason: "That isn't a valid Clash of Clans base link." };
+  }
+  if (input.image && !uploadName(input.image)) {
+    return { kind: "reject", reason: UNSUPPORTED_IMAGE };
+  }
+
+  return toPost(link, input.description?.trim() ?? "", input.image);
+}

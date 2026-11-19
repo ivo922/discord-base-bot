@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clash-base-bot",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "vars": {
+    // Fill these in from the Discord Developer Portal before deploying.
+    "DISCORD_CLIENT_ID": "",
+    "DISCORD_PUBLIC_KEY": "",
+    // Comma-separated IDs of the channels where /base works.
+    "BASE_CHANNEL_IDS": ""
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "CLAIM_LOCK", "class_name": "ClaimLock" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ClaimLock"] }]
+}

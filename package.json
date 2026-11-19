@@ -1,0 +1,27 @@
+{
+  "name": "discord-base-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord app on Cloudflare Workers that posts Clash of Clans bases with a claim list",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "register": "tsx --env-file=.env scripts/register-commands.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.165.0"
+  },
+  "dependencies": {
+    "discord-api-types": "^0.38.59"
+  }
+}
