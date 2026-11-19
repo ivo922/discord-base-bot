@@ -5,6 +5,7 @@ import {
   type APIButtonComponent,
   type APIEmbed,
 } from "discord-api-types/v10";
+import { hallLabel } from "./shareLink.js";
 
 export interface PostData {
   link: string;
@@ -78,8 +79,10 @@ function footerText(posterName: string, count: number): string {
 }
 
 export function buildPost(data: PostData): PostPayload {
+  const title = hallLabel(data.link);
   const embed: APIEmbed = {
     color: ACCENT_COLOR,
+    ...(title ? { title } : {}),
     ...(data.description ? { description: data.description } : {}),
     ...(data.imageUrl ? { image: { url: data.imageUrl } } : {}),
     fields: claimFields(data.claims),
@@ -153,7 +156,8 @@ export function postFits(data: PostData): boolean {
   const fields = claimFields(data.claims);
   const fieldsLength = fields.reduce((total, field) => total + field.name.length + field.value.length, 0);
   const footerLength = footerText(data.posterName, data.claims.length).length;
-  const total = (data.description?.length ?? 0) + fieldsLength + footerLength;
+  const total =
+    (hallLabel(data.link)?.length ?? 0) + (data.description?.length ?? 0) + fieldsLength + footerLength;
   return fields.length <= MAX_FIELDS && total <= MAX_EMBED_LENGTH;
 }
 

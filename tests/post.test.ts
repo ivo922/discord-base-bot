@@ -16,6 +16,8 @@ const base: PostData = {
   claims: [],
 };
 
+const unknownLevelLink = "https://link.clashofclans.com/en?action=OpenLayout&id=abc";
+
 const memberId = (index: number) => String(200000000000000000n + BigInt(index));
 const members = (count: number) => Array.from({ length: count }, (_, index) => memberId(index));
 
@@ -39,6 +41,14 @@ describe("buildPost", () => {
     const [embed] = buildPost(base).embeds;
     expect(embed?.description).toBeUndefined();
     expect(embed?.image).toBeUndefined();
+  });
+
+  it("titles the post with the hall level", () => {
+    expect(buildPost(base).embeds[0]?.title).toBe("Town Hall 16");
+  });
+
+  it("omits the title when the level is unknown", () => {
+    expect(buildPost({ ...base, link: unknownLevelLink }).embeds[0]?.title).toBeUndefined();
   });
 
   it("shows an empty claim list", () => {
@@ -141,6 +151,12 @@ describe("toggleClaim", () => {
 });
 
 describe("postFits", () => {
+  it("counts the title toward the limit", () => {
+    const description = "a".repeat(5953);
+    expect(postFits({ ...base, link: unknownLevelLink, description })).toBe(true);
+    expect(postFits({ ...base, description })).toBe(false);
+  });
+
   it("accepts a full clan alongside a maximum description", () => {
     expect(postFits({ ...base, description: "a".repeat(4000), claims: members(50) })).toBe(true);
   });

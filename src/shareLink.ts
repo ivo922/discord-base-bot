@@ -8,6 +8,7 @@ const LINK_FORMS = new RegExp(
   "gi",
 );
 const TRAILING_PUNCTUATION = /[.,!?;:]+$/;
+const HALL_PREFIX = /^(TH|BH)(\d{1,2}):/i;
 
 export function isShareLink(url: string): boolean {
   if (url.length > MAX_LINK_LENGTH) return false;
@@ -27,6 +28,21 @@ export function isShareLink(url: string): boolean {
     parsed.searchParams.get("action")?.toLowerCase() === "openlayout" &&
     Boolean(parsed.searchParams.get("id"))
   );
+}
+
+/** "Town Hall 16" or "Builder Hall 10" from a share link's layout ID, or null if unrecognized. */
+export function hallLabel(link: string): string | null {
+  let id: string | null;
+  try {
+    id = new URL(link).searchParams.get("id");
+  } catch {
+    return null;
+  }
+  const match = id?.match(HALL_PREFIX);
+  if (!match) return null;
+  const level = Number(match[2]);
+  if (level < 1) return null;
+  return `${match[1]!.toUpperCase() === "TH" ? "Town Hall" : "Builder Hall"} ${level}`;
 }
 
 export function extractShareLinks(text: string): { links: string[]; remainder: string } {

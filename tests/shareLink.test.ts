@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractShareLinks, isShareLink } from "../src/shareLink.js";
+import { extractShareLinks, hallLabel, isShareLink } from "../src/shareLink.js";
 
 const link = "https://link.clashofclans.com/en?action=OpenLayout&id=TH16%3AWB%3AAAAAKQAAAAKabc";
 
@@ -28,6 +28,33 @@ describe("isShareLink", () => {
     ["text that is not a URL", "not a url"],
   ])("rejects %s", (_name, url) => {
     expect(isShareLink(url)).toBe(false);
+  });
+});
+
+describe("hallLabel", () => {
+  const withId = (id: string) => `https://link.clashofclans.com/en?action=OpenLayout&id=${id}`;
+
+  it.each([
+    ["TH16%3AHV%3AAAAA", "Town Hall 16"],
+    ["TH9%3AHV%3AAAAA", "Town Hall 9"],
+    ["th17%3AHV%3AAAAA", "Town Hall 17"],
+    ["TH16:HV:AAAA", "Town Hall 16"],
+    ["BH10%3ABB%3AAAAA", "Builder Hall 10"],
+  ])("labels %s as %s", (id, expected) => {
+    expect(hallLabel(withId(id))).toBe(expected);
+  });
+
+  it.each([
+    ["TH0%3AHV%3AAAAA"],
+    ["TH16AAAA"],
+    ["abc"],
+    ["TH123%3AHV%3AAAAA"],
+  ])("returns null for %s", (id) => {
+    expect(hallLabel(withId(id))).toBeNull();
+  });
+
+  it("returns null for text that is not a URL", () => {
+    expect(hallLabel("not a url")).toBeNull();
   });
 });
 
