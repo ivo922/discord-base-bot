@@ -8,17 +8,23 @@ if (missing.length > 0) {
 }
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID } = process.env;
-const response = await fetch(
-  `https://discord.com/api/v10/applications/${DISCORD_CLIENT_ID}/guilds/${DISCORD_GUILD_ID}/commands`,
-  {
-    method: "PUT",
-    headers: { Authorization: `Bot ${DISCORD_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(commands),
-  },
-);
+const guildIds = DISCORD_GUILD_ID!.split(",")
+  .map((id) => id.trim())
+  .filter(Boolean);
 
-if (!response.ok) {
-  console.error(`Registering commands failed (${response.status}): ${await response.text()}`);
-  process.exit(1);
+for (const guildId of guildIds) {
+  const response = await fetch(
+    `https://discord.com/api/v10/applications/${DISCORD_CLIENT_ID}/guilds/${guildId}/commands`,
+    {
+      method: "PUT",
+      headers: { Authorization: `Bot ${DISCORD_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(commands),
+    },
+  );
+
+  if (!response.ok) {
+    console.error(`Registering commands in server ${guildId} failed (${response.status}): ${await response.text()}`);
+    process.exit(1);
+  }
+  console.log(`Registered ${commands.length} commands in server ${guildId}.`);
 }
-console.log(`Registered ${commands.length} commands in server ${DISCORD_GUILD_ID}.`);
