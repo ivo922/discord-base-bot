@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApplicationCommandOptionType,
   ApplicationCommandType,
+  ChannelType,
   ComponentType,
   InteractionResponseType,
   InteractionType,
@@ -209,6 +210,51 @@ describe("/base", () => {
     expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("channel") });
   });
 
+  it.each([ChannelType.PublicThread, ChannelType.PrivateThread, ChannelType.AnnouncementThread])(
+    "allows threads (type %s) inside a configured channel",
+    (type) => {
+      const { response } = handleInteraction(
+        baseCommand({ link: LINK }, { channel: { id: "thread-1", type, parent_id: "bases" } }),
+        deps(),
+      );
+      expect(response).toMatchObject({ type: InteractionResponseType.ChannelMessageWithSource });
+      expect(responseData(response).flags).toBeUndefined();
+    },
+  );
+
+  it("refuses a thread inside an unconfigured channel", () => {
+    const { response } = handleInteraction(
+      baseCommand({ link: LINK }, { channel: { id: "thread-1", type: ChannelType.PublicThread, parent_id: "general" } }),
+      deps(),
+    );
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("channel") });
+  });
+
+  it("refuses a non-thread channel whose parent_id matches a configured ID", () => {
+    const { response } = handleInteraction(
+      baseCommand({ link: LINK }, { channel: { id: "other", type: ChannelType.GuildText, parent_id: "bases" } }),
+      deps(),
+    );
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("channel") });
+  });
+
+  it("allows any channel in an allowed guild when channelIds is empty", () => {
+    const { response } = handleInteraction(
+      baseCommand({ link: LINK }, { guild_id: "guild", channel: { id: "any-channel" } }),
+      deps({ channelIds: new Set(), guildIds: new Set(["guild"]) }),
+    );
+    expect(response).toMatchObject({ type: InteractionResponseType.ChannelMessageWithSource });
+    expect(responseData(response).flags).toBeUndefined();
+  });
+
+  it("refuses commands in a guild outside guildIds", () => {
+    const { response } = handleInteraction(
+      baseCommand({ link: LINK }, { guild_id: "other-guild", channel: { id: "any-channel" } }),
+      deps({ channelIds: new Set(), guildIds: new Set(["guild"]) }),
+    );
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("server") });
+  });
+
   it("shows validation errors privately", () => {
     const { response } = handleInteraction(baseCommand({ link: "https://example.com" }), deps());
     expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("valid") });
@@ -339,5 +385,14 @@ describe("/pack", () => {
     const dispatchPack = vi.fn(async () => undefined);
     const { response } = handleInteraction(packCommand({}, { channel: { id: "general" } }), deps({ dispatchPack }));
     expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("channel") });
+  });
+
+  it("allows /pack in a thread of a configured channel", () => {
+    const dispatchPack = vi.fn(async () => undefined);
+    const { response } = handleInteraction(
+      packCommand({}, { channel: { id: "thread-1", type: ChannelType.PublicThread, parent_id: "bases" } }),
+      deps({ dispatchPack }),
+    );
+    expect(response).toEqual({ type: InteractionResponseType.DeferredChannelMessageWithSource });
   });
 });

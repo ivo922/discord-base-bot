@@ -1,5 +1,6 @@
 import {
   ApplicationCommandType,
+  ChannelType,
   InteractionResponseType,
   InteractionType,
   MessageFlags,
@@ -18,10 +19,42 @@ import { completePackPost, type PackPostRequest } from "./packPost.js";
 import { CLAIM_BUTTON_PREFIX, canDeletePost, parsePost, type PostPayload } from "./post.js";
 
 const DISCORD_EPOCH = 1420070400000n;
+const THREAD_CHANNEL_TYPES = new Set<ChannelType>([
+  ChannelType.AnnouncementThread,
+  ChannelType.PublicThread,
+  ChannelType.PrivateThread,
+]);
+
+function isAllowedChannel(
+  channel: APIChatInputApplicationCommandInteraction["channel"] | undefined,
+  channelIds: Set<string>,
+): boolean {
+  if (!channel?.id) return false;
+  if (channelIds.has(channel.id)) return true;
+  const parentId = "parent_id" in channel ? channel.parent_id : null;
+  return Boolean(parentId && THREAD_CHANNEL_TYPES.has(channel.type) && channelIds.has(parentId));
+}
+
+function rejectDisallowedLocation(
+  interaction: APIChatInputApplicationCommandInteraction,
+  deps: InteractionDeps,
+): InteractionResult | null {
+  if (!interaction.guild_id || !interaction.member || !interaction.channel?.id) {
+    return privateReply("This command only works in a server channel.");
+  }
+  if (deps.guildIds && deps.guildIds.size > 0 && !deps.guildIds.has(interaction.guild_id)) {
+    return privateReply("This command isn't enabled in this server.");
+  }
+  if (deps.channelIds.size > 0 && !isAllowedChannel(interaction.channel, deps.channelIds)) {
+    return privateReply("Bases can't be posted in this channel.");
+  }
+  return null;
+}
 
 export interface InteractionDeps {
   applicationId: string;
   channelIds: Set<string>;
+  guildIds?: Set<string>;
   api: DiscordApi;
   download(url: string): Promise<Uint8Array<ArrayBuffer>>;
   toggleClaim(input: { messageId: string; userId: string; token: string }): Promise<void>;
@@ -64,12 +97,9 @@ function handleBaseCommand(
   interaction: APIChatInputApplicationCommandInteraction,
   deps: InteractionDeps,
 ): InteractionResult {
-  const member = interaction.member;
-  const channelId = interaction.channel?.id;
-  if (!interaction.guild_id || !member || !channelId) {
-    return privateReply("This command only works in a server channel.");
-  }
-  if (!deps.channelIds.has(channelId)) return privateReply("Bases can't be posted in this channel.");
+  const rejected = rejectDisallowedLocation(interaction, deps);
+  if (rejected) return rejected;
+  const member = interaction.member!;
 
   const options = (interaction.data.options ?? []) as APIApplicationCommandInteractionDataBasicOption[];
   const option = (name: string) => options.find((candidate) => candidate.name === name)?.value;
@@ -111,12 +141,9 @@ function handlePackCommand(
   interaction: APIChatInputApplicationCommandInteraction,
   deps: InteractionDeps,
 ): InteractionResult {
-  const member = interaction.member;
-  const channelId = interaction.channel?.id;
-  if (!interaction.guild_id || !member || !channelId) {
-    return privateReply("This command only works in a server channel.");
-  }
-  if (!deps.channelIds.has(channelId)) return privateReply("Bases can't be posted in this channel.");
+  const rejected = rejectDisallowedLocation(interaction, deps);
+  if (rejected) return rejected;
+  const member = interaction.member!;
   if (!deps.dispatchPack) return privateReply("PDF pack parsing isn't configured yet.");
 
   const options = (interaction.data.options ?? []) as APIApplicationCommandInteractionDataBasicOption[];

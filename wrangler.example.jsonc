@@ -8,7 +8,9 @@
     // Fill these in from the Discord Developer Portal before deploying.
     "DISCORD_CLIENT_ID": "",
     "DISCORD_PUBLIC_KEY": "",
-    // Comma-separated IDs of the channels where /base and /pack work.
+    // Comma-separated IDs of servers where /base and /pack work in any channel.
+    "ALLOWED_GUILD_IDS": "",
+    // Optional: restrict to specific channel/forum IDs (and their threads). Leave empty for all channels.
     "BASE_CHANNEL_IDS": "",
     // Optional: Cloud Run pdf-parser URL for /pack (pair with PDF_PARSER_SECRET secret).
     "PDF_PARSER_URL": ""

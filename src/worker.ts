@@ -10,7 +10,8 @@ export interface Env {
   DISCORD_TOKEN: string;
   DISCORD_PUBLIC_KEY: string;
   DISCORD_CLIENT_ID: string;
-  BASE_CHANNEL_IDS: string;
+  ALLOWED_GUILD_IDS?: string;
+  BASE_CHANNEL_IDS?: string;
   PDF_PARSER_URL?: string;
   PDF_PARSER_SECRET?: string;
   CLAIM_LOCK: {
@@ -23,13 +24,22 @@ interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
-const REQUIRED_SETTINGS = ["DISCORD_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_CLIENT_ID", "BASE_CHANNEL_IDS"] as const;
+const REQUIRED_SETTINGS = ["DISCORD_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_CLIENT_ID"] as const;
+
+function parseIdList(value?: string): Set<string> {
+  return new Set((value ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+}
 
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
     if (request.method !== "POST") return new Response("Clash base bot is running.");
 
-    const missing = REQUIRED_SETTINGS.filter((name) => !env[name]?.trim());
+    const missing: string[] = REQUIRED_SETTINGS.filter((name) => !env[name]?.trim());
+    const guildIds = parseIdList(env.ALLOWED_GUILD_IDS);
+    const channelIds = parseIdList(env.BASE_CHANNEL_IDS);
+    if (guildIds.size === 0 && channelIds.size === 0) {
+      missing.push("ALLOWED_GUILD_IDS or BASE_CHANNEL_IDS");
+    }
     if (missing.length > 0) {
       console.error(`Missing required settings: ${missing.join(", ")}`);
       return new Response("Bot is not configured", { status: 500 });
@@ -49,7 +59,8 @@ export default {
     const parserSecret = env.PDF_PARSER_SECRET?.trim();
     const { response, background } = handleInteraction(JSON.parse(body) as APIInteraction, {
       applicationId: env.DISCORD_CLIENT_ID,
-      channelIds: new Set(env.BASE_CHANNEL_IDS.split(",").map((id) => id.trim()).filter(Boolean)),
+      channelIds,
+      ...(guildIds.size > 0 ? { guildIds } : {}),
       api,
       download: downloadImage,
       ...(parserUrl && parserSecret
