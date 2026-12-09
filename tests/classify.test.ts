@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { MAX_IMAGE_BYTES, classifyCommand, uploadName, type IncomingAttachment } from "../src/classify.js";
+import {
+  MAX_IMAGE_BYTES,
+  MAX_PDF_BYTES,
+  classifyCommand,
+  classifyPackCommand,
+  uploadName,
+  type IncomingAttachment,
+} from "../src/classify.js";
 
 const link = "https://link.clashofclans.com/en?action=OpenLayout&id=TH16%3AWB%3AAAAA";
 const png: IncomingAttachment = { name: "war.png", contentType: "image/png", url: "https://cdn.test/war.png" };
@@ -72,5 +79,36 @@ describe("uploadName", () => {
 
   it("returns null for an unsupported file", () => {
     expect(uploadName({ ...png, name: "war.bmp", contentType: "image/bmp" })).toBeNull();
+  });
+});
+
+describe("classifyPackCommand", () => {
+  const pdf: IncomingAttachment = {
+    name: "th16-pack.pdf",
+    contentType: "application/pdf",
+    url: "https://cdn.discordapp.com/attachments/1/2/th16-pack.pdf",
+  };
+
+  it("accepts a PDF by content type", () => {
+    expect(classifyPackCommand(pdf)).toEqual({ kind: "pack", pdf });
+  });
+
+  it("accepts a PDF by filename extension when content type is missing", () => {
+    const noType = { ...pdf, contentType: null };
+    expect(classifyPackCommand(noType)).toEqual({ kind: "pack", pdf: noType });
+  });
+
+  it("rejects non-PDF files", () => {
+    expect(classifyPackCommand(png).kind).toBe("reject");
+  });
+
+  it("rejects missing files", () => {
+    expect(classifyPackCommand(undefined).kind).toBe("reject");
+  });
+
+  it("rejects PDFs over the size limit", () => {
+    const result = classifyPackCommand({ ...pdf, size: MAX_PDF_BYTES + 1 });
+    expect(result.kind).toBe("reject");
+    expect(result).toMatchObject({ reason: expect.stringContaining("too large") });
   });
 });

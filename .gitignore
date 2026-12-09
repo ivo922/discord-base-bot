@@ -5,3 +5,7 @@ dist/
 .wrangler/
 .dev.vars
 wrangler.jsonc
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

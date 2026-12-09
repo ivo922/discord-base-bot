@@ -11,9 +11,10 @@ import {
   type APIMessageComponentInteraction,
 } from "discord-api-types/v10";
 import { completeBasePost, postBody, type BasePostRequest } from "./basePost.js";
-import { classifyCommand, type IncomingAttachment } from "./classify.js";
-import { BASE_COMMAND, DELETE_COMMAND } from "./commands.js";
+import { classifyCommand, classifyPackCommand, type IncomingAttachment } from "./classify.js";
+import { BASE_COMMAND, DELETE_COMMAND, PACK_COMMAND } from "./commands.js";
 import type { DiscordApi } from "./discordApi.js";
+import { completePackPost, type PackPostRequest } from "./packPost.js";
 import { CLAIM_BUTTON_PREFIX, canDeletePost, parsePost, type PostPayload } from "./post.js";
 
 const DISCORD_EPOCH = 1420070400000n;
@@ -24,6 +25,7 @@ export interface InteractionDeps {
   api: DiscordApi;
   download(url: string): Promise<Uint8Array<ArrayBuffer>>;
   toggleClaim(input: { messageId: string; userId: string; token: string }): Promise<void>;
+  dispatchPack?: (request: PackPostRequest) => Promise<void>;
 }
 
 export interface InteractionResult {
@@ -105,6 +107,44 @@ function handleBaseCommand(
   };
 }
 
+function handlePackCommand(
+  interaction: APIChatInputApplicationCommandInteraction,
+  deps: InteractionDeps,
+): InteractionResult {
+  const member = interaction.member;
+  const channelId = interaction.channel?.id;
+  if (!interaction.guild_id || !member || !channelId) {
+    return privateReply("This command only works in a server channel.");
+  }
+  if (!deps.channelIds.has(channelId)) return privateReply("Bases can't be posted in this channel.");
+  if (!deps.dispatchPack) return privateReply("PDF pack parsing isn't configured yet.");
+
+  const options = (interaction.data.options ?? []) as APIApplicationCommandInteractionDataBasicOption[];
+  const fileId = options.find((candidate) => candidate.name === "file")?.value;
+  const attachment = typeof fileId === "string" ? interaction.data.resolved?.attachments?.[fileId] : undefined;
+  const file: IncomingAttachment | undefined = attachment
+    ? { name: attachment.filename, contentType: attachment.content_type ?? null, url: attachment.url, size: attachment.size }
+    : undefined;
+
+  const classification = classifyPackCommand(file);
+  if (classification.kind === "reject") return privateReply(classification.reason);
+
+  const request: PackPostRequest = {
+    pdfUrl: classification.pdf.url,
+    applicationId: deps.applicationId,
+    interactionToken: interaction.token,
+    posterId: member.user.id,
+    posterName: member.nick ?? member.user.global_name ?? member.user.username,
+    postedAt: snowflakeTime(interaction.id).toISOString(),
+  };
+
+  const dispatch = deps.dispatchPack;
+  return {
+    response: { type: InteractionResponseType.DeferredChannelMessageWithSource },
+    background: guarded(deps, interaction.token, () => completePackPost(deps.api, interaction.token, request, dispatch)),
+  };
+}
+
 function handleDeleteCommand(
   interaction: APIMessageApplicationCommandInteraction,
   deps: InteractionDeps,
@@ -165,6 +205,9 @@ export function handleInteraction(interaction: APIInteraction, deps: Interaction
     case InteractionType.ApplicationCommand:
       if (interaction.data.name === BASE_COMMAND && interaction.data.type === ApplicationCommandType.ChatInput) {
         return handleBaseCommand(interaction as APIChatInputApplicationCommandInteraction, deps);
+      }
+      if (interaction.data.name === PACK_COMMAND && interaction.data.type === ApplicationCommandType.ChatInput) {
+        return handlePackCommand(interaction as APIChatInputApplicationCommandInteraction, deps);
       }
       if (interaction.data.name === DELETE_COMMAND && interaction.data.type === ApplicationCommandType.Message) {
         return handleDeleteCommand(interaction as APIMessageApplicationCommandInteraction, deps);

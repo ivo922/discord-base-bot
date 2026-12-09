@@ -7,7 +7,7 @@ import {
   InteractionType,
   type APIInteraction,
 } from "discord-api-types/v10";
-import { MAX_IMAGE_BYTES } from "../src/classify.js";
+import { MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "../src/classify.js";
 import { handleInteraction, snowflakeTime, type InteractionDeps } from "../src/interactions.js";
 import { parsePost, type PostPayload } from "../src/post.js";
 import { APP_ID, LINK, POST, fakeApi, postMessage } from "./fakes.js";
@@ -67,6 +67,37 @@ function baseCommand(
             content_type: "image/png",
             url: "https://cdn.test/war.png",
             ...(options.imageSize !== undefined ? { size: options.imageSize } : {}),
+          },
+        },
+      },
+    },
+    ...extra,
+  } as unknown as APIInteraction;
+}
+
+function packCommand(
+  file: { filename?: string; contentType?: string | null; size?: number } = {},
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    id: INTERACTION_ID,
+    type: InteractionType.ApplicationCommand,
+    token: "tok",
+    guild_id: "guild",
+    channel: { id: "bases" },
+    member: member(),
+    data: {
+      name: "pack",
+      type: ApplicationCommandType.ChatInput,
+      options: [{ name: "file", type: ApplicationCommandOptionType.Attachment, value: "p1" }],
+      resolved: {
+        attachments: {
+          p1: {
+            id: "p1",
+            filename: file.filename ?? "pack.pdf",
+            content_type: file.contentType === undefined ? "application/pdf" : file.contentType,
+            url: "https://cdn.discordapp.com/attachments/1/2/pack.pdf",
+            ...(file.size !== undefined ? { size: file.size } : {}),
           },
         },
       },
@@ -255,5 +286,58 @@ describe("Delete base post", () => {
     const d = await run(deleteCommand(POST.posterId, MANAGE_MESSAGES, postMessage(POST, "someone")));
     expect(d.api.deleteMessage).not.toHaveBeenCalled();
     expect(d.api.editOriginal).toHaveBeenCalledWith("tok", { content: expect.stringContaining("isn't a base post") });
+  });
+});
+
+describe("/pack", () => {
+  it("defers and dispatches the PDF to the parser service", async () => {
+    const dispatchPack = vi.fn(async () => undefined);
+    const d = deps({ dispatchPack });
+    const { response, background } = handleInteraction(packCommand(), d);
+
+    expect(response).toEqual({ type: InteractionResponseType.DeferredChannelMessageWithSource });
+    await background?.();
+
+    expect(dispatchPack).toHaveBeenCalledWith({
+      pdfUrl: "https://cdn.discordapp.com/attachments/1/2/pack.pdf",
+      applicationId: APP_ID,
+      interactionToken: "tok",
+      posterId: "1",
+      posterName: "ivo922",
+      postedAt: "2026-11-18T17:40:00.000Z",
+    });
+  });
+
+  it("refuses when the parser is not configured", () => {
+    const { response, background } = handleInteraction(packCommand(), deps());
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("configured") });
+    expect(background).toBeUndefined();
+  });
+
+  it("refuses non-PDF attachments without deferring", () => {
+    const dispatchPack = vi.fn(async () => undefined);
+    const { response, background } = handleInteraction(
+      packCommand({ filename: "war.png", contentType: "image/png" }),
+      deps({ dispatchPack }),
+    );
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("PDF") });
+    expect(background).toBeUndefined();
+    expect(dispatchPack).not.toHaveBeenCalled();
+  });
+
+  it("refuses oversized PDFs without deferring", () => {
+    const dispatchPack = vi.fn(async () => undefined);
+    const { response, background } = handleInteraction(
+      packCommand({ size: MAX_PDF_BYTES + 1 }),
+      deps({ dispatchPack }),
+    );
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("too large") });
+    expect(background).toBeUndefined();
+  });
+
+  it("refuses channels not in BASE_CHANNEL_IDS", () => {
+    const dispatchPack = vi.fn(async () => undefined);
+    const { response } = handleInteraction(packCommand({}, { channel: { id: "general" } }), deps({ dispatchPack }));
+    expect(responseData(response)).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining("channel") });
   });
 });

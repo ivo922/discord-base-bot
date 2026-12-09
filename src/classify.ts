@@ -31,6 +31,31 @@ const UNSUPPORTED_IMAGE = "The image must be a PNG, JPEG, WebP, or GIF file.";
 
 export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 export const IMAGE_TOO_LARGE = "That image is too large for me to upload. Please use a smaller one.";
+export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+export const PDF_TOO_LARGE = "That PDF is too large to process. Please use one under 25 MB.";
+const UNSUPPORTED_PDF = "Please attach a PDF file.";
+
+export type PackClassification =
+  | { kind: "reject"; reason: string }
+  | { kind: "pack"; pdf: IncomingAttachment };
+
+function isPdfAttachment(attachment: IncomingAttachment): boolean {
+  if (attachment.contentType) {
+    const type = attachment.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (type === "application/pdf") return true;
+  }
+  return attachment.name.toLowerCase().endsWith(".pdf");
+}
+
+export function classifyPackCommand(file?: IncomingAttachment): PackClassification {
+  if (!file || !isPdfAttachment(file)) {
+    return { kind: "reject", reason: UNSUPPORTED_PDF };
+  }
+  if (typeof file.size === "number" && file.size > MAX_PDF_BYTES) {
+    return { kind: "reject", reason: PDF_TOO_LARGE };
+  }
+  return { kind: "pack", pdf: file };
+}
 
 export function uploadName(attachment: IncomingAttachment): string | null {
   if (attachment.contentType) {

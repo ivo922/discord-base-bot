@@ -8,8 +8,10 @@
     // Fill these in from the Discord Developer Portal before deploying.
     "DISCORD_CLIENT_ID": "",
     "DISCORD_PUBLIC_KEY": "",
-    // Comma-separated IDs of the channels where /base works.
-    "BASE_CHANNEL_IDS": ""
+    // Comma-separated IDs of the channels where /base and /pack work.
+    "BASE_CHANNEL_IDS": "",
+    // Optional: Cloud Run pdf-parser URL for /pack (pair with PDF_PARSER_SECRET secret).
+    "PDF_PARSER_URL": ""
   },
   "durable_objects": {
     "bindings": [{ "name": "CLAIM_LOCK", "class_name": "ClaimLock" }]

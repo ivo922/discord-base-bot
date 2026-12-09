@@ -3,6 +3,7 @@ import { downloadImage } from "./basePost.js";
 import { ClaimLock } from "./claimLock.js";
 import { createDiscordApi } from "./discordApi.js";
 import { handleInteraction } from "./interactions.js";
+import { dispatchPdfPack } from "./packPost.js";
 import { verifyDiscordRequest } from "./verify.js";
 
 export interface Env {
@@ -10,6 +11,8 @@ export interface Env {
   DISCORD_PUBLIC_KEY: string;
   DISCORD_CLIENT_ID: string;
   BASE_CHANNEL_IDS: string;
+  PDF_PARSER_URL?: string;
+  PDF_PARSER_SECRET?: string;
   CLAIM_LOCK: {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> };
@@ -42,11 +45,16 @@ export default {
     if (!valid) return new Response("Invalid request signature", { status: 401 });
 
     const api = createDiscordApi({ applicationId: env.DISCORD_CLIENT_ID, botToken: env.DISCORD_TOKEN });
+    const parserUrl = env.PDF_PARSER_URL?.trim();
+    const parserSecret = env.PDF_PARSER_SECRET?.trim();
     const { response, background } = handleInteraction(JSON.parse(body) as APIInteraction, {
       applicationId: env.DISCORD_CLIENT_ID,
       channelIds: new Set(env.BASE_CHANNEL_IDS.split(",").map((id) => id.trim()).filter(Boolean)),
       api,
       download: downloadImage,
+      ...(parserUrl && parserSecret
+        ? { dispatchPack: (packRequest) => dispatchPdfPack(parserUrl, parserSecret, packRequest) }
+        : {}),
       async toggleClaim(claim) {
         const lock = env.CLAIM_LOCK.get(env.CLAIM_LOCK.idFromName(claim.messageId));
         const result = await lock.fetch("https://claim-lock/toggle", { method: "POST", body: JSON.stringify(claim) });

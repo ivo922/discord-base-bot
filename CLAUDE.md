@@ -1,6 +1,6 @@
 # Clash Base Bot
 
-- `/base` posts a Clash of Clans base with an install button and a "Used by" claim list, plus a "Delete base post" message action.
+- `/base` posts a Clash of Clans base with an install button and a "Used by" claim list, `/pack` forwards a PDF base pack to the Cloud Run `pdf-parser/` service to post each base, plus a "Delete base post" message action.
 
 ## Architecture
 

@@ -5,7 +5,7 @@ It runs on Cloudflare Workers, so nothing has to stay running on your computer.
 
 ## Using the bot
 
-In a configured channel, run `/base` with a `link`, and optionally a `description` and an `image`.
+In a configured channel, run `/base` with a `link`, and optionally a `description` and an `image`, or `/pack` with a PDF `file` to extract and post every base in the pack.
 
 Each post has two buttons:
 
@@ -66,6 +66,39 @@ Message Content Intent is not needed and can stay off. The bot needs these permi
 base channels: View Channels, Send Messages, Embed Links, Attach Files, and Read Message History.
 
 After changing the code or `wrangler.jsonc`, run `npm run deploy` again.
+
+## PDF pack parser (Cloud Run, optional)
+
+`/pack` forwards uploaded PDFs to the Python service in `pdf-parser/`, which extracts Clash share links and images with PyMuPDF and posts each base back to Discord.
+
+1. Generate a shared secret:
+
+   ```sh
+   SECRET=$(openssl rand -hex 32)
+   echo "$SECRET"
+   ```
+
+2. Deploy `pdf-parser/` to Cloud Run (in `us-central1` for the Always Free tier):
+
+   ```sh
+   gcloud run deploy clash-pdf-parser \
+     --source pdf-parser \
+     --region us-central1 \
+     --allow-unauthenticated \
+     --memory 512Mi \
+     --cpu 1 \
+     --min-instances 0 \
+     --max-instances 3 \
+     --set-env-vars "PDF_PARSER_SECRET=$SECRET"
+   ```
+
+3. Set `PDF_PARSER_URL` to the printed Cloud Run URL in `wrangler.jsonc`, add the secret to Cloudflare, deploy the Worker, and re-register commands:
+
+   ```sh
+   printf '%s' "$SECRET" | npx wrangler secret put PDF_PARSER_SECRET
+   npm run deploy
+   npm run register
+   ```
 
 ## Development
 
